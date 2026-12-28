@@ -44,3 +44,11 @@ body.gated #topnav{display:none!important}
 @media(min-width:900px){.ld-how ol{grid-template-columns:repeat(3,1fr)}}
 #landing.gated .ld-alt{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
 #landing.gated .ld-alt:hover{background:#7adcf6;border-color:#7adcf6;color:var(--acc-ink)}
+
+/* ---- unslop pass ---- */
+/* the three steps are a quiet row, not three boxed cards with numbered circles */
+.ld-how li{padding:12px 0 0 28px;background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+.ld-how li::before{left:0;top:12px;width:auto;height:auto;border:0;border-radius:0;font-size:13px;display:block;place-items:unset}
+.ld-how ol{gap:18px 28px}
+/* phone: the copy sits on the globe art, so the art steps back to keep the words readable */
+@media(max-width:700px){.ld-hero canvas{opacity:.45}.ld-copy p{color:#b4becd}}

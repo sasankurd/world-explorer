@@ -10,6 +10,7 @@ const $ = (s) => document.querySelector(s);
 const btn = $('#flightbtn'), wrap = $('#flights'), card = $('#flightcard'), stat = $('#fl-stat');
 
 const OPENSKY = 'https://opensky-network.org/api/states/all';
+const RELAY = '/api/flights'; // the site's own Worker asks OpenSky once for everyone and keeps the answer for 20 s, so the free daily limit lasts
 const ADSBDB = 'https://api.adsbdb.com/v0/callsign/';
 const MIN_GAP = 12000;   // OpenSky's free service updates every 10 s; we never ask more often than this
 const EVERY = 25000;     // how often we ask while the layer is on
@@ -90,6 +91,8 @@ function planeImage(fill, edge) {
 }
 const iconFor = () => (app.isDark() ? 'plane-dark' : 'plane-light');
 
+const planeAt = (pt) => (map.getLayer('planes') ? map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: ['planes'] })[0] || null : null);
+window.__planeAt = planeAt;
 function ensureLayers() {
   if (map.getSource('planes')) return;
   const empty = { type: 'FeatureCollection', features: [] };
@@ -109,11 +112,9 @@ function ensureLayers() {
       'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.2, 3, 0.3, 6, 0.46, 9, 0.62],
     },
   });
-  map.on('mouseenter', 'planes', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'planes', () => { map.getCanvas().style.cursor = ''; });
-  map.on('click', 'planes', (e) => { const f = e.features[0]; if (f) select(f.properties.id); });
-  map.on('click', (e) => { // click on empty map: drop the selection
-    if (selected && !map.queryRenderedFeatures(e.point, { layers: ['planes'] }).length) deselect();
+  map.on('click', (e) => { // a plane within 12 px is selected; a click on empty map drops the selection
+    const f = planeAt(e.point);
+    if (f) select(f.properties.id); else if (selected) deselect();
   });
 }
 function setTheme() { if (map.getLayer('planes')) map.setLayoutProperty('planes', 'icon-image', iconFor()); }
@@ -142,7 +143,7 @@ function draw() {
 }
 
 // ---------- asking OpenSky ----------
-const say = (t, bad) => { stat.textContent = t; stat.classList.toggle('bad', !!bad); };
+const say = (t, bad) => { stat.textContent = t; stat.classList.toggle('bad', !!bad); window.dispatchEvent(new CustomEvent('flights-change', { detail: { on, text: t, bad: !!bad } })); };
 function boxNow() {
   const b = map.getBounds(), w = b.getEast() - b.getWest();
   if (w >= 340 || map.getZoom() < 2.2) return null; // whole world
@@ -157,6 +158,13 @@ function covered(box) { // is the new view inside what we already asked for?
   if (!box) return false;
   return +box.lamin >= +lastBox.lamin && +box.lamax <= +lastBox.lamax && +box.lomin >= +lastBox.lomin && +box.lomax <= +lastBox.lomax;
 }
+async function states(qs) { // the relay first; if it is missing or refused, OpenSky directly from this browser
+  let last = null;
+  for (const base of [RELAY, OPENSKY]) {
+    try { const r = await fetch(base + qs); if (r.ok && (r.headers.get('content-type') || '').includes('json')) return r; last = r; } catch { /* try the next */ }
+  }
+  if (last) return last; throw new Error('no connection');
+}
 async function poll(force) {
   if (!on || polling || document.hidden) return;
   const now = Date.now();
@@ -165,14 +173,14 @@ async function poll(force) {
   polling = true; lastCall = now;
   const box = boxNow();
   // ask for a slightly bigger area than the screen so small pans do not need a new request
-  let url = OPENSKY, asked = 'world';
+  let qs = '', asked = 'world';
   if (box) {
     const padLat = (+box.lamax - +box.lamin) * 0.25, padLng = (+box.lomax - +box.lomin) * 0.25;
     asked = { lamin: Math.max(-90, +box.lamin - padLat), lamax: Math.min(90, +box.lamax + padLat), lomin: Math.max(-180, +box.lomin - padLng), lomax: Math.min(180, +box.lomax + padLng) };
-    url += '?' + new URLSearchParams(Object.fromEntries(Object.entries(asked).map(([k, v]) => [k, (+v).toFixed(2)])));
+    qs = '?' + new URLSearchParams(Object.fromEntries(Object.entries(asked).map(([k, v]) => [k, (+v).toFixed(1)])));
   }
   try {
-    const r = await fetch(url);
+    const r = await states(qs);
     if (r.status === 429) {
       const wait = +r.headers.get('X-Rate-Limit-Retry-After-Seconds') || 3600;
       busyUntil = Date.now() + wait * 1000;
@@ -298,13 +306,14 @@ function renderCard(full) {
 
 // ---------- the button and the "find a flight" box ----------
 function setOn(v) {
-  on = v; btn.classList.toggle('on', on);
+  on = v; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on));
   if (on) {
     ensureLayers(); wrap.hidden = false; say('Loading live flights…');
     poll(true); startTimers();
   } else {
     clearInterval(timer); clearInterval(drawTimer); deselect(); wrap.hidden = true; planes = new Map(); lastBox = null;
     for (const s of ['planes']) map.getSource(s)?.setData({ type: 'FeatureCollection', features: [] });
+    window.dispatchEvent(new CustomEvent('flights-change', { detail: { on: false, text: '' } }));
   }
 }
 btn.addEventListener('click', () => setOn(!on));

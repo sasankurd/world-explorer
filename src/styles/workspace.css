@@ -471,3 +471,22 @@ body #statbar #sb-rows{max-height:90px}
 #live-find-note .lv-clear{margin-left:4px;padding:0;background:none;border:0;color:var(--acc);font:inherit;text-decoration:underline;cursor:pointer}
 /* a country's data window stands alone: no Projects / Layers / Live tabs beside it */
 #side[data-detail] #side-tabs{display:none}
+
+/* ---- unslop pass ---- */
+/* the dock was see-through: map names showed through its text. Solid enough to read on any map, with the blur kept on top */
+@media(min-width:701px){#side{background:rgba(11,12,19,.92)}}
+/* Live tab: plain sentence-case group names instead of tracked capitals with a rule after each one */
+#live .lv-g{display:block;margin:16px 0 2px;padding:0;font:600 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--muted)}
+#live .lv-g::after{content:none}
+#live .lv-g:first-of-type{margin-top:10px}
+#live .lr{border-top:1px solid rgba(255,255,255,.06)}
+#live .lr:first-of-type{border-top:0}
+/* forms: notes field uses the page font, and fields breathe */
+.fld textarea,.nt-form textarea{font-family:inherit;line-height:1.4}
+.fld+.fld,.fld+.rad,.fld+fieldset{margin-top:14px}
+/* flights bar: status line, then the search box at full width (it was squeezed beside the text) */
+#flightbar{flex-direction:column;align-items:stretch;gap:6px}
+#flightbar form,#fl-q{width:100%;box-sizing:border-box}
+/* an "on" row is shown by its switch and rim; the extra coloured stripe down its left edge was decoration */
+#side-body .lr.on,#side-body .mt-tile.on{box-shadow:0 0 10px rgba(212,175,55,.18)}
+.rad{padding:12px 14px;gap:12px}

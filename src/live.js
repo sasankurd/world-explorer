@@ -202,11 +202,16 @@ for (const which of Object.keys(rows)) {
     if (!on[which]) { rows[which].querySelector('small').textContent = note[which]; if (!shown().length) el.hidden = true; draw2d(); draw3d(); } else refresh(which);
   });
 }
+// ---------- flights: planes in the air now (the drawing and the flight card live in flights.js) ----------
+const fl = $('#live-flights'), flNote = fl.querySelector('small').textContent;
+const flState = (v) => { fl.classList.toggle('on', v); fl.setAttribute('aria-pressed', String(v)); };
+fl.addEventListener('click', () => { const f = window.__flights; if (f) f.setOn(!f.on); });
+window.addEventListener('flights-change', (e) => { flState(e.detail.on); fl.querySelector('small').textContent = e.detail.on && e.detail.text ? e.detail.text : flNote; });
 setInterval(() => { for (const w of ['quakes', 'events', 'conflict']) if (on[w]) refresh(w); }, 300000);
 setInterval(() => { if (on.sats && satRecs.length) { placeSats(); draw2d(); draw3d(); } }, 4000); // satellites move fast, so their dots are moved every few seconds
 window.addEventListener('globe-change', () => { if (shown().length) draw3d(); });
 // Live markers get a generous click area (12 px around the pointer), shared with the country click so the two never both fire
-const LIVE_LAYERS = ['live-pts', 'live-sat', 'live-conf'];
+const LIVE_LAYERS = ['live-pts', 'live-sat', 'live-conf', 'planes'];
 const hit = (pt) => { const L = LIVE_LAYERS.filter((id) => map.getLayer(id)); if (!L.length) return null; return map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: L })[0] || null; };
 window.__liveHit = hit;
 let overMarker = false;
@@ -217,7 +222,7 @@ map.on('mousemove', (e) => {
 });
 map.on('click', (e) => {
   const f = hit(e.point);
-  if (f) { const p = f.properties; return chip(p.t, p.s, p.k, p.i, p.v); }
+  if (f) { if (f.layer.id === 'planes') return; /* flights.js opens the flight card */ const p = f.properties; return chip(p.t, p.s, p.k, p.i, p.v); }
   el.hidden = true; // clicking empty map hides the Live panel and the info card
   setTimeout(() => { const w = window.__workspace; if (w?.isOpen && w.tab === 'live' && !document.querySelector('#side')?.dataset.detail) w.close(); }, 0); // not when the click just opened a country's window
 });
@@ -237,7 +242,7 @@ window.__live = { on, items };
   window.__live.toTrack = toTrack;
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#tab-live,#topnav [data-tab="live"]')) return;
-    setTimeout(() => { if (window.__workspace.isOpen && window.__workspace.tab === 'live') { const was = window.__app.trackOn; toTrack(); if (!was) for (const r of Object.values(rows)) if (r.getAttribute('aria-pressed') !== 'true') r.click(); } }, 0); // only when the click opened Live (not closed it) and it switched the map into 3D Track: then every layer goes on. Already in 3D Track: the person's own choices stay
+    setTimeout(() => { if (window.__workspace.isOpen && window.__workspace.tab === 'live') { const was = window.__app.trackOn; toTrack(); if (!was) for (const r of [...Object.values(rows), fl]) if (r.getAttribute('aria-pressed') !== 'true') r.click(); } }, 0); // only when the click opened Live (not closed it) and it switched the map into 3D Track: then every layer goes on. Already in 3D Track: the person's own choices stay
   });
 }
 

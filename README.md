@@ -171,3 +171,9 @@ Violent events (fighting, airstrikes, mass violence) from the last two hours, re
 
 ## Live search (AI)
 The box at the top of the Live tab takes a topic ("cinemas", "chess", "UFC gyms") and lists matching places worldwide on the 3D Track globe. The site's Worker (`/api/search`) asks a Workers AI model (binding `AI` in `wrangler.jsonc`) to turn the topic into OpenStreetMap tags, checks them against an allowed list, then asks OpenStreetMap's Overpass service for the places, the world in four boxes two at a time (first 1500 shown); if that is refused it searches the area on screen instead. If the AI is unavailable it falls back to a small word list (cinema, restaurant, chess, football, UFC...). Needs the deployed site; it does not work in `npm run dev`.
+
+## Live flights (Live tab and dock)
+Planes in the air now, from OpenSky Network (free, no key), drawn with their heading on every map type including 3D Track. The Flights row in the Live tab and the plane button in the dock are the same switch. Click a plane for its route, airline and an estimated landing time (route data from adsbdb). The page asks the site's own Worker (`/api/flights`) first, which asks OpenSky once for all visitors and keeps the answer for 20 seconds, so the free daily limit goes further; if the Worker is missing it asks OpenSky directly. Planes are not lifted above the globe like satellites: at real flying height (about 10 km) the lift would be too small to see.
+
+## Design pass (unslop-anything)
+Dock panel made solid enough that map names no longer show through its text; Live group names are plain sentence case; landing steps are a quiet row instead of boxed numbered cards; the new-project notes field uses the page font; the flight bar no longer squeezes its search box.

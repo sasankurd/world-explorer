@@ -1,5 +1,6 @@
 // Tiny server step for the site. Everything not listed here is served from the static files.
 //  /api/gdelt/...  hands GDELT's public event files to the Conflict layer (GDELT may refuse browsers directly)
+//  /api/flights?lamin=..  asks OpenSky for the planes in the air once for everyone and keeps the answer for 20 s (the free service allows few questions a day)
 //  /api/search?q=  Live search: an AI model turns the topic into OpenStreetMap tags, then OpenStreetMap's Overpass service lists matching places
 const KEYS = new Set(['amenity', 'leisure', 'sport', 'shop', 'tourism', 'historic', 'building', 'craft', 'office']);
 const OK = /^[a-z0-9_]{1,40}$/;
@@ -57,6 +58,13 @@ async function world(clauses) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === '/api/flights') {
+      const qs = new URLSearchParams();
+      for (const k of ['lamin', 'lamax', 'lomin', 'lomax']) { const v = u.searchParams.get(k); if (v != null) { if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(v)) return json({ error: 'bad box' }, 400); qs.set(k, v); } }
+      let r; try { r = await fetch(`https://opensky-network.org/api/states/all${qs.size ? `?${qs}` : ''}`, { cf: { cacheTtl: 20, cacheEverything: true } }); } catch { return new Response('upstream unavailable', { status: 502 }); }
+      const h = { 'content-type': 'application/json', 'cache-control': 'public, max-age=15' }, retry = r.headers.get('X-Rate-Limit-Retry-After-Seconds'); if (retry) h['X-Rate-Limit-Retry-After-Seconds'] = retry;
+      return new Response(r.body, { status: r.status, headers: h });
+    }
     if (u.pathname === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().slice(0, 80); if (!q) return json({ error: 'empty' }, 400);
       const it = await intent(q, env); if (!it) return json({ error: 'I could not tell what places to look for. Try a place type or a sport, like "cinemas" or "chess".' }, 422);
